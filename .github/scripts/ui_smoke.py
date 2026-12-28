@@ -116,7 +116,8 @@ shell(f"am start -W -n {APP}.test/app.flowtype.testfield.FieldActivity")
 time.sleep(5)
 dismiss_system_dialogs()
 alive("show the voice keyboard")
-if not find("Speak"):
+# uiautomator only reads the app's own window, not the keyboard's, so ask the system.
+if "mInputShown=true" not in shell("dumpsys input_method") or "FlowImeService" not in shell("settings get secure default_input_method"):
     screenshot("missing")
     sys.exit("The voice keyboard did not appear")
 screenshot("5-keyboard")
