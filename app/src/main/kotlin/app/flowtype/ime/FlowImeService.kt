@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -137,7 +138,9 @@ class FlowImeService : InputMethodService() {
     }
 
     private fun switchKeyboard() {
-        if (!switchToPreviousInputMethod()) getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+        // Going straight back to the last keyboard arrived with Android 9.
+        val switched = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && switchToPreviousInputMethod()
+        if (!switched) getSystemService(InputMethodManager::class.java).showInputMethodPicker()
     }
 
     private companion object {
