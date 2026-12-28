@@ -12,12 +12,16 @@ android {
 
     defaultConfig {
         applicationId = "app.flowtype.dictation"
-        minSdk = 33
+        // Android 8.0. Newer features are used where the phone has them, each behind a check.
+        minSdk = 26
         targetSdk = 36
         // The cloud build numbers each release, so a newer APK has a higher version.
         val build = providers.gradleProperty("buildNumber").orNull?.toIntOrNull() ?: 0
         versionCode = build + 1
         versionName = "0.1.$build"
+        // Phones are ARM. x86_64 is for emulators, which test the same APK that is published.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -51,4 +55,7 @@ dependencies {
         artifact { type = "aar" }
         isTransitive = false
     }
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
 }

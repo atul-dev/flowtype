@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Boots a headless emulator for the Android API level in $1.
+# Only the licences already accepted on the build machine are used: standard input is closed,
+# so a prompt for a new one gets no answer and the job fails.
+set -euo pipefail
+api="$1"
+image="system-images;android-${api};google_apis;x86_64"
+tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+
+"$tools/sdkmanager" --install "$image" platform-tools emulator < /dev/null > /dev/null
+echo no | "$tools/avdmanager" create avd --force --name test --package "$image"
+nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
+  -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+
+timeout 600 adb wait-for-device
+timeout 600 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+sleep 20
+for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global "$scale" 0
+done
+adb shell input keyevent 82
+echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"

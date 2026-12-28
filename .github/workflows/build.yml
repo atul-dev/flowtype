@@ -6,16 +6,21 @@ on:
     paths-ignore: ["**.md", "docs/**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      check_release:
+        description: "Only check that this release's APK installs on Android 12 and 12L (e.g. v0.1.3)"
+        required: false
 
 permissions:
-  contents: write # to attach the APK to a release
+  contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ inputs.check_release }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: ${{ !inputs.check_release }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -39,19 +44,128 @@ jobs:
             echo "FLOWTYPE_DEBUG_KEYSTORE=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
           fi
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug -PbuildNumber=${{ github.run_number }}
+      - name: Make a spoken recording for the speech test
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq espeak-ng
+          mkdir -p app/src/androidTest/assets
+          espeak-ng -v en-us -s 130 -w app/src/androidTest/assets/sample.wav \
+            "hello. this is a test of the microphone."
 
+      - name: Build the APK and its tests
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -PbuildNumber=${{ github.run_number }}
+
+      # Catches, among other things, calls that older Android versions do not have.
+      - name: Lint
+        run: ./gradlew :app:lintDebug -PbuildNumber=${{ github.run_number }}
+
+      - name: Check signature and versions
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep -E "^package|SdkVersion|^native-code|^application:"
+
+      - name: Gather the APKs
+        run: |
+          mkdir apks
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apks
+          path: apks
+          retention-days: 3
+
+  device:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Android 8 (oldest supported), 12, 12L, 13 (input connection typing) and 16.
+        api: [26, 31, 32, 33, 36]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: apks
+          path: apks
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start the emulator
+        run: .github/scripts/boot-emulator.sh ${{ matrix.api }}
+      - name: Install, test and open every screen
+        run: .github/scripts/device-tests.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-api-${{ matrix.api }}
+          path: screenshots
+          retention-days: 7
+
+  publish:
+    # Only an APK that passed on every Android version above is released.
+    needs: [build, device]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: apks
+          path: apks
       # Release assets, not Actions artifacts: they do not count against artifact storage.
       # One release per build, numbered like the app's version, so older APKs stay downloadable.
       - name: Publish a GitHub Release with the APK
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           VERSION: 0.1.${{ github.run_number }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk "FlowType-$VERSION.apk"
+          cp apks/app-debug.apk "FlowType-$VERSION.apk"
           sha256sum "FlowType-$VERSION.apk" > SHA256.txt
           gh release create "v$VERSION" "FlowType-$VERSION.apk" SHA256.txt \
             --target "$GITHUB_SHA" --latest --title "FlowType $VERSION" \
-            --notes "Debug build for Android 13 or later. Download the .apk file below on your phone."
+            --notes "For Android 8.0 or later. Download the .apk file below on your phone."
+
+  check-release:
+    # Downloads a published APK exactly as a phone would and installs it.
+    if: ${{ inputs.check_release }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 32]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.check_release }}
+        run: |
+          gh release download "$TAG" --dir release
+          cd release && sha256sum -c SHA256.txt
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start the emulator
+        run: .github/scripts/boot-emulator.sh ${{ matrix.api }}
+      - name: Install and launch
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          if adb install release/*.apk; then
+            echo "RESULT: installed on API ${{ matrix.api }}"
+            adb shell am start -W -n app.flowtype.dictation/app.flowtype.ui.MainActivity
+            sleep 8
+            adb shell pidof app.flowtype.dictation && echo "RESULT: running after launch"
+          else
+            echo "RESULT: did not install on API ${{ matrix.api }}"
+          fi

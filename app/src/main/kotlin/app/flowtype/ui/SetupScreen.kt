@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import android.speech.SpeechRecognizer
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,7 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import app.flowtype.bubble.BubbleService
+import app.flowtype.data.Engine
 import app.flowtype.data.SettingsStore
+import app.flowtype.stt.AndroidSpeechEngine
+import app.flowtype.stt.ModelManager
 import app.flowtype.insert.FlowAccessibilityService
 import app.flowtype.util.Battery
 import app.flowtype.util.appDetailsIntent
@@ -40,7 +45,7 @@ private fun Context.accessibilityEnabled(): Boolean {
 }
 
 @Composable
-fun SetupScreen(settings: SettingsStore, resumes: Int) {
+fun SetupScreen(settings: SettingsStore, resumes: Int, openSettings: () -> Unit) {
     val context = LocalContext.current
     var changes by remember { mutableIntStateOf(0) }
     var explain by remember { mutableStateOf(false) }
@@ -51,7 +56,10 @@ fun SetupScreen(settings: SettingsStore, resumes: Int) {
     val state = remember(resumes, changes) {
         SetupState(
             mic = context.granted(Manifest.permission.RECORD_AUDIO),
-            notifications = context.granted(Manifest.permission.POST_NOTIFICATIONS),
+            // Before Android 13, notifications need no permission.
+            notifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.granted(Manifest.permission.POST_NOTIFICATIONS),
+            speech = speechReady(context, settings),
             overlay = Settings.canDrawOverlays(context),
             accessibility = context.accessibilityEnabled(),
             battery = Battery.isUnrestricted(context),
@@ -60,6 +68,21 @@ fun SetupScreen(settings: SettingsStore, resumes: Int) {
     }
 
     Page {
+        if (!state.speech) {
+            Section("First: choose how speech is recognized") {
+                Hint("This phone has no on-device recognizer that FlowType can use.")
+                Button(onClick = {
+                    settings.engine = Engine.VOSK
+                    openSettings()
+                }) { Text("Get the free offline model (private)") }
+                OutlinedButton(onClick = {
+                    settings.engine = Engine.SYSTEM
+                    settings.allowOnlineRecognition = true
+                    changes++
+                }) { Text("Allow online recognition") }
+                Hint("Online recognition may send your audio to the recognizer's servers.")
+            }
+        }
         Step("1. Microphone", "Needed to hear you.", state.mic, "Allow") {
             ask.launch(Manifest.permission.RECORD_AUDIO)
         }
@@ -77,7 +100,8 @@ fun SetupScreen(settings: SettingsStore, resumes: Int) {
             state.accessibility,
             "Set up",
         ) { explain = true }
-        if (!state.accessibility || !state.overlay) {
+        // Restricted settings arrived with Android 13.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && (!state.accessibility || !state.overlay)) {
             Section("Switch greyed out, or \"Restricted setting\"?") {
                 Hint(
                     "Android blocks this for apps installed from a file. Open FlowType's app page, tap the " +
@@ -147,7 +171,14 @@ private data class SetupState(
     val accessibility: Boolean,
     val battery: Boolean,
     val running: Boolean,
+    val speech: Boolean,
 )
+
+private fun speechReady(context: Context, settings: SettingsStore): Boolean = when (settings.engine) {
+    Engine.VOSK -> ModelManager(context).isInstalled(settings.voskModel)
+    Engine.SYSTEM -> AndroidSpeechEngine.hasOnDevice(context) ||
+        settings.allowOnlineRecognition && SpeechRecognizer.isRecognitionAvailable(context)
+}
 
 @Composable
 private fun Step(title: String, why: String, done: Boolean, action: String, onClick: () -> Unit) {

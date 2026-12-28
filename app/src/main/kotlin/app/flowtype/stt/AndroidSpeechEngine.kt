@@ -1,5 +1,6 @@
 package app.flowtype.stt
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -15,7 +16,8 @@ import android.speech.SpeechRecognizer
  * the user taps stop.
  *
  * Unless the user opted in to online recognition, only the on-device recognizer is created:
- * the default recognizer may send audio to a server.
+ * the default recognizer may send audio to a server. Android 12 and later have an on-device
+ * one on some phones; older versions have none, so there the offline model is the private way.
  */
 class AndroidSpeechEngine(
     private val context: Context,
@@ -32,6 +34,8 @@ class AndroidSpeechEngine(
     private var partial = ""
     private var emptyRounds = 0
     private var busyRetries = 0
+    private var usingOnDevice = false
+    private var triedOnline = false
     private val giveUp = Runnable { finish(null) }
 
     override fun start(listener: SpeechEngine.Listener) {
@@ -39,10 +43,11 @@ class AndroidSpeechEngine(
         stopping = false
         emptyRounds = 0
         busyRetries = 0
+        triedOnline = false
         recognizer = create() ?: run {
             finish(
                 if (allowOnline) "This phone has no speech recognizer."
-                else "No on-device speech recognizer. Get the offline model or allow online recognition in Settings.",
+                else "This phone has no on-device recognizer. In FlowType, get the offline model or allow online recognition.",
             )
             return
         }
@@ -50,12 +55,31 @@ class AndroidSpeechEngine(
         listen()
     }
 
-    private fun create(): SpeechRecognizer? = when {
-        SpeechRecognizer.isOnDeviceRecognitionAvailable(context) ->
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-        allowOnline && SpeechRecognizer.isRecognitionAvailable(context) ->
+    private fun create(): SpeechRecognizer? {
+        if (!triedOnline && hasOnDevice(context)) {
+            usingOnDevice = true
+            return onDevice()
+        }
+        usingOnDevice = false
+        return if (allowOnline && SpeechRecognizer.isRecognitionAvailable(context)) {
             SpeechRecognizer.createSpeechRecognizer(context)
-        else -> null
+        } else {
+            null
+        }
+    }
+
+    @SuppressLint("NewApi") // Only called after hasOnDevice, which checks the version.
+    private fun onDevice() = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+
+    /** If the on-device recognizer fails and the user allows it, try the online one once. */
+    private fun fallBackOnline(): Boolean {
+        if (!usingOnDevice || !allowOnline || stopping || triedOnline) return false
+        triedOnline = true
+        recognizer?.destroy()
+        recognizer = create() ?: return false
+        recognizer?.setRecognitionListener(callbacks)
+        listen()
+        return true
     }
 
     private fun intent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -151,16 +175,8 @@ class AndroidSpeechEngine(
                     } else {
                         finish(if (stopping) null else "The speech recognizer is busy.")
                     }
-                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
-                    recognizer?.triggerModelDownload(intent())
-                    finish("Downloading the offline language. Try again in a minute.")
-                }
-                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
-                    finish("The recognizer does not support $language. Change it in Settings.")
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> finish("Microphone permission is missing.")
-                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                    finish("Speech recognition needs a network connection right now.")
-                else -> finish(if (stopping) null else "Speech recognition stopped (error $error).")
+                else -> if (!fallBackOnline()) finish(if (stopping) null else explain(error))
             }
         }
 
@@ -172,10 +188,30 @@ class AndroidSpeechEngine(
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
     }
 
+    // These error numbers only arrive on the versions that have them.
+    @SuppressLint("InlinedApi")
+    private fun explain(error: Int): String = when (error) {
+        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                recognizer?.triggerModelDownload(intent())
+                "Downloading the offline language. Try again in a minute."
+            } else {
+                "The offline language is not installed. Use FlowType's offline model in Settings."
+            }
+        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
+            "The recognizer does not support $language. Change it in Settings."
+        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+            "Speech recognition needs a network connection right now."
+        else -> "Speech recognition stopped (error $error). The offline model in Settings avoids this."
+    }
+
     private fun best(bundle: Bundle) =
         bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
 
-    private companion object {
+    companion object {
+        fun hasOnDevice(context: Context): Boolean =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+
         const val STOP_TIMEOUT_MS = 4_000L
         const val MAX_EMPTY_ROUNDS = 3
         const val MAX_BUSY_RETRIES = 3

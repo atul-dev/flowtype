@@ -13,6 +13,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
+import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
@@ -71,7 +72,11 @@ class BubbleService : Service() {
             return START_NOT_STICKY
         }
         val started = runCatching {
-            startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } else {
+                startForeground(NOTIFICATION_ID, notification())
+            }
         }.isSuccess
         if (!started || !Settings.canDrawOverlays(this)) {
             toast("Open FlowType and finish setup to start the bubble.")
@@ -107,7 +112,7 @@ class BubbleService : Service() {
     private fun showBubble() {
         if (bubble != null) return
         val view = ImageView(this).apply {
-            setImageResource(R.drawable.ic_mic)
+            setImageResource(R.drawable.ic_flowtype)
             setPadding(dp(14), dp(14), dp(14), dp(14))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -145,14 +150,18 @@ class BubbleService : Service() {
     ).apply { gravity = Gravity.TOP or Gravity.START }
 
     private fun clamp() {
-        val screen = windows.currentWindowMetrics.bounds
-        params.x = params.x.coerceIn(0, (screen.width() - dp(56)).coerceAtLeast(0))
-        params.y = params.y.coerceIn(0, (screen.height() - dp(56)).coerceAtLeast(0))
+        val (width, height) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            windows.currentWindowMetrics.bounds.let { it.width() to it.height() }
+        } else {
+            resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+        }
+        params.x = params.x.coerceIn(0, (width - dp(56)).coerceAtLeast(0))
+        params.y = params.y.coerceIn(0, (height - dp(56)).coerceAtLeast(0))
     }
 
     private fun updateVisibility() {
         val hide = settings.bubbleOnlyWhileTyping &&
-            FlowAccessibilityService.instance != null &&
+            FlowAccessibilityService.instance?.knowsWhenTyping == true &&
             !FlowAccessibilityService.typing &&
             controller.state == DictationState.IDLE
         bubble?.visibility = if (hide) View.GONE else View.VISIBLE
@@ -192,6 +201,8 @@ class BubbleService : Service() {
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 y = dp(48)
+                // Android 12 blocks touches through anything more opaque than this.
+                alpha = 0.8f
             }
             windows.addView(it, layout)
             label = it
@@ -211,12 +222,12 @@ class BubbleService : Service() {
             this, 1, Intent(this, BubbleService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_mic)
+            .setSmallIcon(R.drawable.ic_flowtype)
             .setContentTitle("FlowType is ready")
             .setContentText("Tap the bubble to dictate. Hold it to discard.")
             .setContentIntent(open)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_mic), "Stop", stop).build())
+            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_flowtype), "Stop", stop).build())
             .build()
     }
 

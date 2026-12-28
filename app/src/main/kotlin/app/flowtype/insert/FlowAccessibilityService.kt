@@ -2,10 +2,13 @@ package app.flowtype.insert
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
+import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
+import androidx.annotation.RequiresApi
 import app.flowtype.core.Insertion
 import app.flowtype.util.copyText
 import app.flowtype.util.isPasswordField
@@ -19,20 +22,13 @@ import app.flowtype.util.isPasswordField
  */
 class FlowAccessibilityService : AccessibilityService() {
 
-    override fun onCreateInputMethod(): InputMethod = object : InputMethod(this) {
-        override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
-            super.onStartInput(attribute, restarting)
-            setTyping(true)
-        }
-
-        override fun onFinishInput() {
-            super.onFinishInput()
-            setTyping(false)
-        }
-    }
+    /** Android 13 and later only; older versions never call this. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    override fun onCreateInputMethod(): InputMethod = TypingWatcher(this, ::setTyping)
 
     override fun onServiceConnected() {
         instance = this
+        onTypingChanged?.invoke()
     }
 
     override fun onDestroy() {
@@ -43,24 +39,48 @@ class FlowAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
+    /** Whether this phone tells the service when a text field opens and closes. */
+    val knowsWhenTyping get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
     override fun onInterrupt() = Unit
 
     /** Only while a field is open: the details of the last one linger otherwise. */
-    private fun openField(): EditorInfo? =
-        inputMethod?.takeIf { it.currentInputStarted }?.currentInputEditorInfo
+    private fun openField(): EditorInfo? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        return inputMethod?.takeIf { it.currentInputStarted }?.currentInputEditorInfo
+    }
 
     /** The app that owns the focused field, used to choose the tone. */
-    fun targetPackage(): String? = openField()?.packageName ?: rootInActiveWindow?.packageName?.toString()
+    fun targetPackage(): String? = openField()?.packageName
+        ?: focusedNode()?.packageName?.toString()
+        ?: rootInActiveWindow?.packageName?.toString()
 
     fun isPasswordFocused(): Boolean = isPasswordField(openField()) || focusedNode()?.isPassword == true
 
     /**
-     * Tries, in order: the input connection (as a keyboard would), setting the field's text,
-     * and pasting. The caller copies to the clipboard when the answer is not [InsertResult.TYPED].
+     * On Android 13 and later: the input connection (as a keyboard would), then setting the
+     * field's text, then pasting. Older Android has no input connection here, so it pastes
+     * first, which keeps the field's formatting, and sets the text only if that is refused.
+     * The caller copies to the clipboard when the answer is not [InsertResult.TYPED].
      */
-    fun insert(text: String): InsertResult =
-        viaInputConnection(text) ?: viaSetText(text) ?: viaPaste(text) ?: InsertResult.FAILED
+    fun insert(text: String): InsertResult {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return viaInputConnection(text)?.also { log("input connection", it) }
+                ?: viaSetText(text)?.also { log("set text", it) }
+                ?: viaPaste(text)?.also { log("paste", it) }
+                ?: InsertResult.FAILED
+        }
+        return viaPaste(text)?.also { log("paste", it) }
+            ?: viaSetText(text)?.also { log("set text", it) }
+            ?: InsertResult.FAILED
+    }
 
+    /** Says which method typed, never what was typed. */
+    private fun log(method: String, result: InsertResult) {
+        Log.i("FlowType", "insert via $method: $result")
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun viaInputConnection(text: String): InsertResult? {
         val method = inputMethod ?: return null
         if (!method.currentInputStarted) return null
@@ -79,11 +99,19 @@ class FlowAccessibilityService : AccessibilityService() {
         else InsertResult.UNVERIFIED
     }
 
-    private fun focusedNode(): AccessibilityNodeInfo? = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+    /**
+     * The focused field, read afresh: with no events subscribed, the system's cached copy of a
+     * field can be out of date.
+     */
+    private fun focusedNode(): AccessibilityNodeInfo? =
+        findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.apply { refresh() }
+
+    /** The field's own text. A placeholder hint is not text. */
+    private fun AccessibilityNodeInfo.content(): String = if (isShowingHintText) "" else text?.toString().orEmpty()
 
     private fun viaSetText(text: String): InsertResult? {
         val node = focusedNode()?.takeIf { it.isEditable && !it.isPassword } ?: return null
-        val current = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
+        val current = node.content()
         val result = Insertion.splice(current, node.textSelectionStart, node.textSelectionEnd, text)
         val set = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, result.text)
@@ -98,8 +126,10 @@ class FlowAccessibilityService : AccessibilityService() {
     }
 
     private fun viaPaste(text: String): InsertResult? {
-        val node = focusedNode() ?: return null
-        copyText(text)
+        val node = focusedNode()?.takeIf { it.isEditable } ?: return null
+        val cursor = node.textSelectionStart.coerceIn(-1, node.content().length)
+        val before = node.content().let { if (cursor < 0) it else it.substring(0, cursor) }
+        copyText(Insertion.spaced(before, text))
         return if (node.performAction(AccessibilityNodeInfo.ACTION_PASTE)) InsertResult.TYPED else null
     }
 
