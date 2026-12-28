@@ -37,6 +37,13 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
-    implementation(libs.vosk) { artifact { type = "aar" } }
-    implementation(libs.jna) { artifact { type = "aar" } }
+    // Vosk asks for the plain JNA jar, but Android needs the AAR with the native code.
+    implementation(libs.vosk) {
+        artifact { type = "aar" }
+        isTransitive = false
+    }
+    implementation(libs.jna) {
+        artifact { type = "aar" }
+        isTransitive = false
+    }
 }

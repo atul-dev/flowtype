@@ -13,7 +13,12 @@ data class Dictation(
     val app: String?,
 )
 
-/** Local dictation history in SQLite. Never leaves the phone. */
+/**
+ * Local dictation history in SQLite. Never leaves the phone.
+ *
+ * Plain [SQLiteOpenHelper] rather than Room: there is one table and a handful of queries, so
+ * an annotation processor and its version matching are not worth it.
+ */
 class HistoryStore(context: Context) : SQLiteOpenHelper(context, "history.db", null, 1) {
 
     override fun onCreate(db: SQLiteDatabase) {

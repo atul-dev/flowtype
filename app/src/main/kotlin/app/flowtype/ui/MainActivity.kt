@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
                 var tab by rememberSaveable { mutableStateOf(0) }
                 Scaffold { insets ->
                     Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
-                        ScrollableTabRow(selectedTabIndex = tab, edgePadding = SPACE) {
+                        PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = SPACE) {
                             TABS.forEachIndexed { index, title ->
                                 Tab(selected = tab == index, onClick = { tab = index }, text = { Text(title) })
                             }

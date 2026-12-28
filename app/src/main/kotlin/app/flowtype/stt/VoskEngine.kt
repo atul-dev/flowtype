@@ -10,7 +10,13 @@ import org.vosk.android.SpeechService
 import java.io.File
 import java.util.concurrent.Executors
 
-/** Fully offline recognition with a Vosk model that the user chose to download. */
+/**
+ * Fully offline recognition with a Vosk model that the user chose to download.
+ *
+ * Vosk was picked over Whisper.cpp for the first version because it ships a ready Android
+ * library with live partial results and ~40 MB models. Whisper.cpp would need a native build
+ * in this repo and transcribes in chunks. Whisper is usually more accurate and punctuates.
+ */
 class VoskEngine(private val modelDir: File) : SpeechEngine {
 
     private val main = Handler(Looper.getMainLooper())

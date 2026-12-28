@@ -13,6 +13,9 @@ import app.flowtype.util.isPasswordField
 /**
  * Types finished dictations into the focused field. That is its only job: it subscribes to no
  * accessibility events and reads the field only at the moment of typing.
+ *
+ * The input connection (Android 13+) is tried first because it types at the cursor in the way
+ * a keyboard does, without replacing the field's text or touching the clipboard.
  */
 class FlowAccessibilityService : AccessibilityService() {
 

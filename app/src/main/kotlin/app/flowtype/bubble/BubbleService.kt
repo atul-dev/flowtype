@@ -36,6 +36,9 @@ import kotlin.math.abs
 /**
  * The floating microphone. It runs as a microphone foreground service, which Android only lets
  * an app start while it is on screen, so it is started from [MainActivity].
+ *
+ * The bubble is an ordinary overlay owned by this service, not an accessibility overlay, so
+ * that the accessibility permission is used for typing and nothing else.
  */
 class BubbleService : Service() {
 

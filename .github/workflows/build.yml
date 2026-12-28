@@ -1,0 +1,54 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # to attach the APK to a release
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Unit tests
+        run: ./gradlew :core:test
+
+      # Optional. A stable debug key lets a new APK install over the old one.
+      - name: Restore debug key
+        env:
+          KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/debug.keystore"
+            echo "FLOWTYPE_DEBUG_KEYSTORE=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug
+
+      # Release assets, not Actions artifacts: they do not count against artifact storage.
+      - name: Publish to the debug-latest release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk FlowType-debug.apk
+          gh release view debug-latest >/dev/null 2>&1 ||
+            gh release create debug-latest --prerelease --target "$GITHUB_SHA" \
+              --title "Latest debug build" --notes "Debug APK built from the main branch."
+          gh release upload debug-latest FlowType-debug.apk --clobber
