@@ -12,7 +12,8 @@ export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"
 
 "$tools/sdkmanager" --install "$image" platform-tools emulator < /dev/null > /dev/null
-echo no | "$tools/avdmanager" create avd --force --name test --package "$image"
+# A phone-sized screen. The default is 320 by 640 pixels.
+"$tools/avdmanager" create avd --force --name test --package "$image" --device pixel_5 < /dev/null
 nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
 

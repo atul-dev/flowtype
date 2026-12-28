@@ -69,10 +69,15 @@ class InsertionOnDeviceTest {
     }
 
     private fun focused(): AccessibilityNodeInfo? =
-        (
-            automation.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-                ?: automation.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            )?.apply { refresh() }
+        (automation.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: editable(automation.rootInActiveWindow))
+            ?.apply { refresh() }
+
+    /** The same fallback as the app's: not every version answers findFocus. */
+    private fun editable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        if (node.isEditable && node.isFocused) return node
+        return (0 until node.childCount).firstNotNullOfOrNull { editable(node.getChild(it)) }
+    }
 
     private fun fieldText() = focused()?.text?.toString()
 
@@ -81,7 +86,8 @@ class InsertionOnDeviceTest {
         while (!condition()) {
             if (System.currentTimeMillis() >= deadline) {
                 val window = shell("dumpsys window").lines().filter { "mCurrentFocus" in it || "mFocusedApp" in it }
-                fail("Timed out waiting for $what. Field: ${fieldText()}. Window: $window")
+                val root = automation.rootInActiveWindow
+                fail("Timed out waiting for $what. Field: ${fieldText()}. Root: ${root?.packageName}. Window: $window")
             }
             Thread.sleep(250)
         }

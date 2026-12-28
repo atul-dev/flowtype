@@ -48,6 +48,9 @@ def dismiss_system_dialogs():
         shell(f"input tap {button[0]} {button[1]}")
 
 
+WIDTH, HEIGHT = map(int, re.findall(r"\d+", shell("wm size"))[-2:])
+
+
 def tap(text, scrolls=8):
     for _ in range(scrolls + 1):
         dismiss_system_dialogs()
@@ -56,7 +59,7 @@ def tap(text, scrolls=8):
             shell(f"input tap {spot[0]} {spot[1]}")
             time.sleep(2)
             return
-        shell("input swipe 500 1400 500 700 300")
+        shell(f"input swipe {WIDTH // 2} {HEIGHT * 3 // 4} {WIDTH // 2} {HEIGHT // 4} 300")
         time.sleep(1)
     screenshot("missing")
     sys.exit(f"Not on screen: {text}")

@@ -101,10 +101,22 @@ class FlowAccessibilityService : AccessibilityService() {
 
     /**
      * The focused field, read afresh: with no events subscribed, the system's cached copy of a
-     * field can be out of date.
+     * field can be out of date. Some versions (seen on an Android 12L emulator) do not answer
+     * the direct question, so the window is searched as well.
      */
     private fun focusedNode(): AccessibilityNodeInfo? =
-        findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.apply { refresh() }
+        (findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: searchForFocus(rootInActiveWindow))?.apply { refresh() }
+
+    private fun searchForFocus(root: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        val queue = ArrayDeque(listOfNotNull(root))
+        var seen = 0
+        while (queue.isNotEmpty() && seen++ < MAX_NODES) {
+            val node = queue.removeFirst()
+            if (node.isFocused && node.isEditable) return node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        return null
+    }
 
     /** The field's own text. A placeholder hint is not text. */
     private fun AccessibilityNodeInfo.content(): String = if (isShowingHintText) "" else text?.toString().orEmpty()
@@ -135,6 +147,7 @@ class FlowAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val CHECK_LENGTH = 24
+        private const val MAX_NODES = 2000
 
         @Volatile
         var instance: FlowAccessibilityService? = null
