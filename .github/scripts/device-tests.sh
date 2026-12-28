@@ -4,6 +4,11 @@ set -euo pipefail
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 echo "Android $(adb shell getprop ro.build.version.release), API $(adb shell getprop ro.build.version.sdk)"
 
+# Before FlowType is installed: can this system image show its screen to accessibility at all?
+adb shell am start -W -a android.settings.SETTINGS > /dev/null
+sleep 5
+echo "PROBE: $(adb shell uiautomator dump /sdcard/probe.xml 2>&1 | tr -d '\r')"
+
 adb install -r -g apks/app-debug.apk
 adb install -r -g apks/app-debug-androidTest.apk
 

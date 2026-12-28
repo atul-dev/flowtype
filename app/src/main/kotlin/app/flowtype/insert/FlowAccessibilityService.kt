@@ -72,7 +72,9 @@ class FlowAccessibilityService : AccessibilityService() {
         }
         return viaPaste(text)?.also { log("paste", it) }
             ?: viaSetText(text)?.also { log("set text", it) }
-            ?: InsertResult.FAILED
+            ?: InsertResult.FAILED.also {
+                Log.i("FlowType", "no field: windows=${windows.size} root=${rootInActiveWindow != null}")
+            }
     }
 
     /** Says which method typed, never what was typed. */
