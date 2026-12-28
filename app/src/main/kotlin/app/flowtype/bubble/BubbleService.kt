@@ -287,6 +287,7 @@ class BubbleService : Service() {
             private set
 
         fun start(context: Context) {
+            running = true // So that the setup screen updates at once. Cleared if starting fails.
             context.startForegroundService(Intent(context, BubbleService::class.java))
         }
 

@@ -50,11 +50,9 @@ class VoskEngine(private val modelDir: File) : SpeechEngine {
             finish(null)
             return
         }
-        active.stop() // Joins the recording thread.
-        // The last words are still inside the recognizer. Read them directly.
-        recognizer?.let { emit(it.finalResult) }
-        partial = ""
-        finish(null)
+        // Joins the recording thread, which then posts the last words to onFinalResult.
+        // Reading the recognizer here as well would get nothing: the thread already took them.
+        if (!active.stop()) finish(null)
     }
 
     override fun cancel() {
@@ -83,8 +81,10 @@ class VoskEngine(private val modelDir: File) : SpeechEngine {
 
     private fun emit(json: String) {
         val text = field(json, "text")
-        partial = ""
-        if (text.isNotBlank()) listener?.onSegment(text)
+        if (text.isNotBlank()) {
+            partial = ""
+            listener?.onSegment(text)
+        }
     }
 
     private fun field(json: String, name: String) = JSONObject(json).optString(name)
@@ -100,12 +100,14 @@ class VoskEngine(private val modelDir: File) : SpeechEngine {
 
         override fun onResult(hypothesis: String) = emit(hypothesis)
 
-        // stop() reads the final result itself, so this one would be a repeat.
-        override fun onFinalResult(hypothesis: String) = Unit
+        override fun onFinalResult(hypothesis: String) {
+            emit(hypothesis)
+            finish(null)
+        }
 
         override fun onError(exception: Exception) = finish("Offline recognition failed: ${exception.message}")
 
-        override fun onTimeout() = stop()
+        override fun onTimeout() = finish(null)
     }
 
     private companion object {

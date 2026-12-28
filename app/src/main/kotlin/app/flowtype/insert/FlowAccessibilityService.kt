@@ -45,12 +45,14 @@ class FlowAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    /** The app that owns the focused field, used to choose the tone. */
-    fun targetPackage(): String? =
-        inputMethod?.currentInputEditorInfo?.packageName ?: rootInActiveWindow?.packageName?.toString()
+    /** Only while a field is open: the details of the last one linger otherwise. */
+    private fun openField(): EditorInfo? =
+        inputMethod?.takeIf { it.currentInputStarted }?.currentInputEditorInfo
 
-    fun isPasswordFocused(): Boolean =
-        isPasswordField(inputMethod?.currentInputEditorInfo) || focusedNode()?.isPassword == true
+    /** The app that owns the focused field, used to choose the tone. */
+    fun targetPackage(): String? = openField()?.packageName ?: rootInActiveWindow?.packageName?.toString()
+
+    fun isPasswordFocused(): Boolean = isPasswordField(openField()) || focusedNode()?.isPassword == true
 
     /**
      * Tries, in order: the input connection (as a keyboard would), setting the field's text,

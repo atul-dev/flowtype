@@ -41,6 +41,9 @@ class DictationController(
     private var engine: SpeechEngine? = null
     private val segments = mutableListOf<String>()
 
+    /** Everything heard so far, including the phrase still being spoken. */
+    private var heard = ""
+
     var state = DictationState.IDLE
         private set(value) {
             field = value
@@ -101,12 +104,11 @@ class DictationController(
     }
 
     private val listener = object : SpeechEngine.Listener {
-        override fun onPartial(text: String) = onPartial.invoke((segments + text).joinToString(" "))
+        override fun onPartial(text: String) = remember((segments + text).joinToString(" "))
 
         override fun onSegment(text: String) {
             segments.add(text.trim())
-            app.settings.draft = segments.joinToString(" ")
-            onPartial.invoke(app.settings.draft)
+            remember(segments.joinToString(" "))
         }
 
         override fun onFinished(error: String?) {
@@ -115,6 +117,12 @@ class DictationController(
             val raw = segments.joinToString(" ").trim()
             if (raw.isEmpty()) release() else process(raw)
         }
+    }
+
+    private fun remember(text: String) {
+        heard = text
+        app.settings.draft = text
+        onPartial.invoke(text)
     }
 
     private fun process(raw: String) {
@@ -169,13 +177,14 @@ class DictationController(
     }
 
     private fun keepDraft() {
-        val raw = segments.joinToString(" ").trim()
+        val raw = heard.trim()
         if (raw.isNotEmpty() && app.settings.saveHistory) app.history.add(raw, raw, sink.targetPackage())
     }
 
     private fun release() {
         app.settings.draft = ""
         segments.clear()
+        heard = ""
         busy = false
         state = DictationState.IDLE
     }

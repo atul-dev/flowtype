@@ -37,7 +37,9 @@ class ModelManager(context: Context) {
             unzip(Counting(connection.inputStream, total, onProgress), staging)
             // The archive holds one folder named after the model.
             val unpacked = File(staging, info.id)
-            check(File(unpacked, "am").isDirectory) { "The download is not a speech model" }
+            check(File(unpacked, "am").isDirectory || File(unpacked, "final.mdl").isFile) {
+                "The download is not a speech model"
+            }
             dir(info.id).deleteRecursively()
             check(unpacked.renameTo(dir(info.id))) { "Could not save the model" }
         } finally {

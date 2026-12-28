@@ -115,7 +115,7 @@ From each maker's public pages, December 2026. "Not listed" means the pages read
 | History | Yes, on phone | Yes, not synced | Yes, on phone | Not listed | Not listed |
 | Mixed languages in one dictation | Android 14+, if the recognizer can | Advises one at a time | Yes | With Rambler | Not listed |
 | Works offline | Yes | No | No (cloud processing) | Partly | With language packs |
-| Voice editing, translation | No | Some | Yes | With Rambler | Not listed |
+| Voice editing, translation | No | On desktop | Yes | With Rambler | Not listed |
 | Price | Free | Free tier, Pro 15 USD a month | Free tier, Pro 30 USD a month | Free | Free |
 
 Rambler is Google's Gemini feature in Gboard, limited to Pixel 10 and 11 series phones (not the

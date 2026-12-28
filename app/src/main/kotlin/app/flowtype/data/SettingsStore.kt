@@ -17,7 +17,7 @@ enum class Engine(val label: String) {
 
 enum class LlmPreset(val label: String, val baseUrl: String, val model: String) {
     GEMINI("Gemini free tier", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.1-flash-lite"),
-    GROQ("Groq free tier", "https://api.groq.com/openai/v1", "llama-3.1-8b-instant"),
+    GROQ("Groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-20b"),
     LOCAL("Model on this phone", "http://127.0.0.1:11434/v1", "qwen2.5:1.5b"),
     CUSTOM("Custom", "", ""),
 }

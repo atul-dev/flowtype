@@ -31,12 +31,14 @@ class AndroidSpeechEngine(
     private var stopping = false
     private var partial = ""
     private var emptyRounds = 0
+    private var busyRetries = 0
     private val giveUp = Runnable { finish(null) }
 
     override fun start(listener: SpeechEngine.Listener) {
         this.listener = listener
         stopping = false
         emptyRounds = 0
+        busyRetries = 0
         recognizer = create() ?: run {
             finish(
                 if (allowOnline) "This phone has no speech recognizer."
@@ -117,6 +119,7 @@ class AndroidSpeechEngine(
             if (listener == null) return
             val text = best(results).ifBlank { partial }
             partial = ""
+            busyRetries = 0
             if (text.isNotBlank()) {
                 emptyRounds = 0
                 listener?.onSegment(text)
@@ -141,6 +144,13 @@ class AndroidSpeechEngine(
                     // Stop by itself after a long silence.
                     if (++emptyRounds >= MAX_EMPTY_ROUNDS) finish(null) else endOfPhrase()
                 }
+                // Some recognizers are not ready the instant the last session ends.
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
+                    if (!stopping && ++busyRetries <= MAX_BUSY_RETRIES) {
+                        handler.postDelayed({ if (listener != null && !stopping) listen() }, BUSY_DELAY_MS)
+                    } else {
+                        finish(if (stopping) null else "The speech recognizer is busy.")
+                    }
                 SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
                     recognizer?.triggerModelDownload(intent())
                     finish("Downloading the offline language. Try again in a minute.")
@@ -168,5 +178,7 @@ class AndroidSpeechEngine(
     private companion object {
         const val STOP_TIMEOUT_MS = 4_000L
         const val MAX_EMPTY_ROUNDS = 3
+        const val MAX_BUSY_RETRIES = 3
+        const val BUSY_DELAY_MS = 300L
     }
 }

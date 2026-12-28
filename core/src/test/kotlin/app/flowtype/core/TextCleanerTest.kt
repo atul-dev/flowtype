@@ -103,6 +103,18 @@ class TextCleanerTest {
         check("um meet at 5 no 6", "um meet at 5 no 6", Tone.RAW)
     }
 
+    @Test fun neverThrowsOnOddInput() {
+        val words = listOf(
+            "no", "wait", "sorry", "i", "mean", "5", "pm", "Monday", "um", "comma", "period",
+            "new", "line", "scratch", "that", ",", ".", "?", "\"", "(", "•",
+        )
+        val random = java.util.Random(1)
+        repeat(5000) {
+            val input = List(random.nextInt(12)) { words[random.nextInt(words.size)] }.joinToString(" ")
+            Tone.entries.forEach { tone -> cleaner.clean(input, tone) }
+        }
+    }
+
     @Test fun handlesMixedLanguageAndEmptyInput() {
         check("कल मिलते हैं दोस्त", "कल मिलते हैं दोस्त।")
         check("kal meeting hai na", "Kal meeting hai na.")

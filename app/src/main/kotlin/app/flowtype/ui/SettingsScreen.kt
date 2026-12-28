@@ -75,6 +75,7 @@ private fun ModelSection(settings: SettingsStore) {
     var selected by remember { mutableStateOf(settings.voskModel) }
     var downloading by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableIntStateOf(0) }
+    var changes by remember { mutableIntStateOf(0) }
 
     fun select(info: VoskModelInfo) {
         selected = info.id
@@ -86,11 +87,12 @@ private fun ModelSection(settings: SettingsStore) {
     Section("Offline models") {
         Hint("Downloaded from alphacephei.com when you tap. Apache 2.0 licensed. Audio never leaves the phone.")
         ModelManager.MODELS.forEach { info ->
-            val installed = remember(downloading, selected) { models.isInstalled(info.id) }
+            val installed = remember(downloading, changes) { models.isInstalled(info.id) }
             if (installed) {
                 RadioRow("${info.label}, installed", selected == info.id) { select(info) }
                 TextButton(onClick = {
                     models.delete(info.id)
+                    changes++
                     if (selected == info.id) {
                         selected = ""
                         settings.voskModel = ""
@@ -166,7 +168,7 @@ private fun AiSection(settings: SettingsStore) {
         Hint(
             when (preset) {
                 LlmPreset.GEMINI -> "Get your own free key from Google AI Studio. On the free tier Google uses what you send to improve its products."
-                LlmPreset.GROQ -> "Get your own free key from the Groq console. Rate limits apply."
+                LlmPreset.GROQ -> "Get your own key from the Groq console, and check its limits page."
                 LlmPreset.LOCAL -> "Run a server such as Ollama on this phone. Nothing leaves the device."
                 LlmPreset.CUSTOM -> "Any OpenAI-compatible HTTPS endpoint."
             },
