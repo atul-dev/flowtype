@@ -10,6 +10,7 @@ import app.flowtype.insert.InsertResult
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,8 +55,10 @@ class InsertionOnDeviceTest {
     }
 
     private fun open(activity: String) {
-        shell("am start -W -n $testApp/app.flowtype.testfield.$activity")
-        waitFor("a focused field") { focused() != null }
+        shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
+        val started = shell("am start -W -n $testApp/app.flowtype.testfield.$activity")
+        waitFor("a focused field. $started") { focused() != null }
         Thread.sleep(1_500) // For the input connection to open.
     }
 
@@ -66,20 +69,26 @@ class InsertionOnDeviceTest {
     }
 
     private fun focused(): AccessibilityNodeInfo? =
-        automation.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.apply { refresh() }
+        (
+            automation.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                ?: automation.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            )?.apply { refresh() }
 
     private fun fieldText() = focused()?.text?.toString()
 
     private fun waitFor(what: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 20_000
         while (!condition()) {
-            assertTrue("Timed out waiting for $what. Field: ${fieldText()}", System.currentTimeMillis() < deadline)
+            if (System.currentTimeMillis() >= deadline) {
+                val window = shell("dumpsys window").lines().filter { "mCurrentFocus" in it || "mFocusedApp" in it }
+                fail("Timed out waiting for $what. Field: ${fieldText()}. Window: $window")
+            }
             Thread.sleep(250)
         }
     }
 
-    private fun shell(command: String) {
-        // Reading to the end waits for the command to finish.
-        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
-    }
+    /** Reading to the end waits for the command to finish. */
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+            .use { String(it.readBytes()) }
 }

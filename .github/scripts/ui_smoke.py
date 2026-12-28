@@ -70,7 +70,7 @@ def alive(step):
 
 
 os.makedirs(OUT, exist_ok=True)
-shell("logcat -c")
+shell("logcat -c", check=False)  # Some old images refuse; it only tidies the log.
 for permission in ["RECORD_AUDIO", "POST_NOTIFICATIONS"]:
     shell(f"pm grant {APP} android.permission.{permission}", check=False)
 shell(f"appops set {APP} SYSTEM_ALERT_WINDOW allow")
@@ -86,7 +86,10 @@ for tab in ["History", "Dictionary", "Apps", "Settings"]:
     alive(f"open {tab}")
     screenshot(f"2-{tab.lower()}")
 
-tap("Setup", scrolls=0)
+# The tab row has scrolled along, so start again on the first tab.
+shell(f"am force-stop {APP}")
+shell(f"am start -W -n {APP}/app.flowtype.ui.MainActivity")
+time.sleep(5)
 tap("Start bubble")
 time.sleep(3)
 alive("start the bubble")
