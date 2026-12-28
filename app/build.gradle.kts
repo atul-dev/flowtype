@@ -5,7 +5,10 @@ plugins {
 
 android {
     namespace = "app.flowtype"
-    compileSdk = 37
+    // Compose 1.13 needs at least 37.1.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "app.flowtype.dictation"

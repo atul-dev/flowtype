@@ -24,7 +24,7 @@ backend. Android 13 or later.
 
 ### In GitHub Codespaces or on a computer
 
-Needs JDK 17 or later and the Android SDK (platform 37, build tools 36). Installing the SDK
+Needs JDK 17 or later and the Android SDK (platform 37.1, build tools 36). Installing the SDK
 means accepting Google's SDK licence.
 
 ```bash
