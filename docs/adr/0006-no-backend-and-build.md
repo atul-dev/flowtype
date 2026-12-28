@@ -14,6 +14,9 @@ GitHub Release.
 - Release assets do not count against Actions artifact storage.
   `.github/workflows/build.yml`, comment on the publish step, commit `0a3a809`.
 
+- One numbered release per build keeps older APKs downloadable. Same file, comment on the same
+  step, commit `f635044`.
+
 **Inferred from the code**
 
 - Nothing in the features needs a server: recognition, cleanup and history all run on the phone,
