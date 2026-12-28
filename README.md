@@ -3,8 +3,8 @@
 Voice dictation for Android that types cleaned-up speech into any app. Free, no account, no
 backend. Android 13 or later.
 
-> **Status:** version 0.1.0. The cleaner's unit tests pass. The Android code has been compile
-> checked but not yet built into an APK or run on a device. See [Not yet verified](#not-yet-verified).
+> **Status:** early version. The cloud build passes its unit tests and produces an APK, but the
+> app has not been run on a device yet. See [Not yet verified](#not-yet-verified).
 
 ## What it does
 
@@ -20,7 +20,8 @@ backend. Android 13 or later.
 ### From the cloud build
 
 1. Each push to `main` that changes code runs the `build` workflow: tests, then the APK.
-2. Open **Releases** on your phone, pick the latest release and download the `.apk` file.
+2. Open [Releases](../../releases) on your phone, pick the latest release and download the
+   `.apk` file (about 70 MB).
 
 ### In GitHub Codespaces or on a computer
 
@@ -142,10 +143,8 @@ automatic numbered lists, sync between devices, a Whisper.cpp engine.
 
 ## Not yet verified
 
-- No APK has been produced. The first cloud build may find build errors.
-- The Android code was type-checked against open-source Android 16 stubs and the AndroidX
-  libraries. Resources, the manifest and packaging were not checked.
-- Nothing has run on a device: bubble, insertion, keyboard, battery screens.
+- Nothing has run on a device or emulator: bubble, insertion, keyboard, battery screens.
+- There are no automated tests of the Android layer.
 - The Vosk model downloads, and the Gemini and Groq calls, have not been tried.
 - Cleanup rules are tested for English, with light checks for Hindi and German.
 
