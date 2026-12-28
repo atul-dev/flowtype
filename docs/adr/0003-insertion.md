@@ -14,11 +14,11 @@ its own input connection.
 
 - The input connection types at the cursor like a keyboard, without replacing the field or
   touching the clipboard. `app/.../insert/FlowAccessibilityService.kt`, class comment,
-  commit `3b4e075`.
+  commit `0a3a809`.
 - The service subscribes to no events, to keep the permission limited to typing. Same comment,
-  and `app/src/main/res/xml/accessibility_service.xml`, commit `3b4e075`.
+  and `app/src/main/res/xml/accessibility_service.xml`, commit `0a3a809`.
 - After a commit that cannot be confirmed, no other method is tried, to avoid typing twice.
-  Comment in `viaInputConnection`, same file, commit `3b4e075`.
+  Comment in `viaInputConnection`, same file, commit `0a3a809`.
 
 **Inferred from the code**
 

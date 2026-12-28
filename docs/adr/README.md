@@ -5,7 +5,7 @@ Each record labels where its reasons come from:
 - **Written in the repo**: the reason is stated in a file, cited with the commit that holds it.
 - **Inferred from the code**: the reason is not stated in the code. It is read off what the code does.
 
-Commit `3b4e075` is the revision the citations point to.
+Commit `0a3a809` is the revision the citations point to.
 
 | # | Decision |
 | --- | --- |

@@ -11,14 +11,14 @@ through one OpenAI-compatible client, and is off by default.
 
 **Written in the repo**
 
-- Rules cost nothing and use no network. `core/.../TextCleaner.kt`, class comment, commit `3b4e075`.
+- Rules cost nothing and use no network. `core/.../TextCleaner.kt`, class comment, commit `0a3a809`.
 - Corrections are rewritten only when both sides clearly belong together, because a wrong rewrite
   changes meaning while a missed one is easy to fix. `core/.../Corrections.kt`, class comment,
-  commit `3b4e075`.
+  commit `0a3a809`.
 - Snippets run after the model, so addresses and numbers in them are not sent to it.
-  `core/.../Pipeline.kt`, class comment, commit `3b4e075`.
+  `core/.../Pipeline.kt`, class comment, commit `0a3a809`.
 - Only text is sent to the model, never audio. `app/.../llm/LlmClient.kt`, class comment,
-  commit `3b4e075`.
+  commit `0a3a809`.
 
 **Inferred from the code**
 

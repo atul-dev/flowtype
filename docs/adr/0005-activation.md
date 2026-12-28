@@ -11,11 +11,11 @@ A draggable bubble drawn by a microphone foreground service, and a small voice k
 **Written in the repo**
 
 - The service is started from the app's screen because Android does not let a microphone service
-  start from the background. `app/.../bubble/BubbleService.kt`, class comment, commit `3b4e075`.
+  start from the background. `app/.../bubble/BubbleService.kt`, class comment, commit `0a3a809`.
 - An ordinary overlay, not an accessibility overlay, so the accessibility permission is used for
   typing and nothing else. Same comment.
 - The keyboard needs no accessibility or overlay permission.
-  `app/.../ime/FlowImeService.kt`, class comment, commit `3b4e075`.
+  `app/.../ime/FlowImeService.kt`, class comment, commit `0a3a809`.
 
 **Inferred from the code**
 

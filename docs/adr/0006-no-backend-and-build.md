@@ -12,7 +12,7 @@ No server. GitHub Actions runs the tests and builds a debug APK, and attaches it
 **Written in the repo**
 
 - Release assets do not count against Actions artifact storage.
-  `.github/workflows/build.yml`, comment on the publish step, commit `3b4e075`.
+  `.github/workflows/build.yml`, comment on the publish step, commit `0a3a809`.
 
 **Inferred from the code**
 

@@ -12,10 +12,10 @@ recognition. Offer Vosk with downloadable small models as a second engine.
 **Written in the repo**
 
 - On-device only by default, because the default recognizer may send audio to a server.
-  `app/src/main/kotlin/app/flowtype/stt/AndroidSpeechEngine.kt`, class comment, commit `3b4e075`.
+  `app/src/main/kotlin/app/flowtype/stt/AndroidSpeechEngine.kt`, class comment, commit `0a3a809`.
 - Vosk over Whisper.cpp: ready Android library, live partial results, about 40 MB models, no
   native build in this repo. `app/src/main/kotlin/app/flowtype/stt/VoskEngine.kt`, class
-  comment, commit `3b4e075`.
+  comment, commit `0a3a809`.
 
 **Inferred from the code**
 
