@@ -1,0 +1,42 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "app.flowtype"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "app.flowtype.dictation"
+        minSdk = 33
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        // CI can supply one stable debug key, so that new builds install over old ones.
+        val keystore = providers.environmentVariable("FLOWTYPE_DEBUG_KEYSTORE").orNull
+        if (!keystore.isNullOrBlank()) {
+            getByName("debug") { storeFile = file(keystore) }
+        }
+    }
+
+    buildFeatures { compose = true }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
+    implementation(libs.vosk) { artifact { type = "aar" } }
+    implementation(libs.jna) { artifact { type = "aar" } }
+}

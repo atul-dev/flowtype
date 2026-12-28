@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlowType</string>
+    <string name="keyboard_label">FlowType voice keyboard</string>
+    <string name="accessibility_label">FlowType text insertion</string>
+    <string name="accessibility_description">Lets FlowType type your dictation into the text field you are using, and see which app that field belongs to so it can match the tone. It does not record what you type or read your screen for any other reason.</string>
+</resources>
