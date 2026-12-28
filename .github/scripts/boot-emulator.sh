@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Boots a headless emulator for the Android API level in $1.
+# Boots a headless emulator for the Android API level in $1, with system image flavour $2.
 # Only the licences already accepted on the build machine are used: standard input is closed,
 # so a prompt for a new one gets no answer and the job fails.
 set -euo pipefail
 api="$1"
-image="system-images;android-${api};google_apis;x86_64"
+image="system-images;android-${api};${2:-google_apis};x86_64"
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 # avdmanager and the emulator must agree on where virtual devices live.
