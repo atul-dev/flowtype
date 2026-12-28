@@ -19,8 +19,8 @@ backend. Android 13 or later.
 
 ### From the cloud build
 
-1. Push this repository to GitHub. The `build` workflow runs the tests and builds the APK.
-2. Open **Releases** and download `FlowType-debug.apk` from **Latest debug build**.
+1. Each push to `main` that changes code runs the `build` workflow: tests, then the APK.
+2. Open **Releases** on your phone, pick the latest release and download the `.apk` file.
 
 ### In GitHub Codespaces or on a computer
 

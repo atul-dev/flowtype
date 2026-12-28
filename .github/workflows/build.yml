@@ -3,6 +3,7 @@ name: build
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
   workflow_dispatch:
 
@@ -39,16 +40,18 @@ jobs:
           fi
 
       - name: Build debug APK
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:assembleDebug -PbuildNumber=${{ github.run_number }}
 
       # Release assets, not Actions artifacts: they do not count against artifact storage.
-      - name: Publish to the debug-latest release
+      # One release per build, numbered like the app's version, so older APKs stay downloadable.
+      - name: Publish a GitHub Release with the APK
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: 0.1.${{ github.run_number }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk FlowType-debug.apk
-          gh release view debug-latest >/dev/null 2>&1 ||
-            gh release create debug-latest --prerelease --target "$GITHUB_SHA" \
-              --title "Latest debug build" --notes "Debug APK built from the main branch."
-          gh release upload debug-latest FlowType-debug.apk --clobber
+          cp app/build/outputs/apk/debug/app-debug.apk "FlowType-$VERSION.apk"
+          sha256sum "FlowType-$VERSION.apk" > SHA256.txt
+          gh release create "v$VERSION" "FlowType-$VERSION.apk" SHA256.txt \
+            --target "$GITHUB_SHA" --latest --title "FlowType $VERSION" \
+            --notes "Debug build for Android 13 or later. Download the .apk file below on your phone."

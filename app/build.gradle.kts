@@ -11,8 +11,10 @@ android {
         applicationId = "app.flowtype.dictation"
         minSdk = 33
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // The cloud build numbers each release, so a newer APK has a higher version.
+        val build = providers.gradleProperty("buildNumber").orNull?.toIntOrNull() ?: 0
+        versionCode = build + 1
+        versionName = "0.1.$build"
     }
 
     signingConfigs {

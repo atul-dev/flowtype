@@ -4,8 +4,8 @@ Status: accepted
 
 ## Decision
 
-No server. GitHub Actions runs the tests and builds a debug APK, and attaches it to a
-`debug-latest` release.
+No server. GitHub Actions runs the tests, builds a debug APK and publishes it as a numbered
+GitHub Release.
 
 ## Reasons
 
