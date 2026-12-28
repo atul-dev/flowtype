@@ -1,10 +1,11 @@
 # FlowType
 
 Voice dictation for Android that types cleaned-up speech into any app. Free, no account, no
-backend. Android 13 or later.
+backend. Android 8.0 or later.
 
-> **Status:** early version. The cloud build passes its unit tests and produces an APK, but the
-> app has not been run on a device yet. See [Not yet verified](#not-yet-verified).
+> **Status:** early version. Each release is first installed and tested on emulators running
+> Android 8, 12, 12L, 13 and 16. It has not been tried with a real microphone. See
+> [Not yet verified](#not-yet-verified).
 
 ## What it does
 
@@ -21,7 +22,8 @@ backend. Android 13 or later.
 
 1. Each push to `main` that changes code runs the `build` workflow: tests, then the APK.
 2. Open [Releases](../../releases) on your phone, pick the latest release and download the
-   `.apk` file (about 70 MB).
+   `.apk` file (about 43 MB). If Android says there is a problem parsing it, check that the
+   download finished and that the phone has Android 8.0 or later.
 
 ### In GitHub Codespaces or on a computer
 
@@ -51,12 +53,14 @@ base64 -w0 debug.keystore   # save the output as the repository secret DEBUG_KEY
 ## Set up on the phone
 
 1. Install the APK and open FlowType.
-2. Follow the Setup screen: microphone, notification, display over other apps, text insertion.
-3. If a switch is greyed out ("Restricted setting"): App info, menu at top right,
+2. If the Setup screen asks how speech should be recognized (common on Android 12 and older),
+   download the offline model, or allow online recognition.
+3. Follow the Setup screen: microphone, notification, display over other apps, text insertion.
+4. On Android 13 or later, if a switch is greyed out ("Restricted setting"): App info, menu at top right,
    **Allow restricted settings**.
-4. Set battery use to unrestricted. The screen shows the steps for Xiaomi, OPPO, OnePlus, vivo,
+5. Set battery use to unrestricted. The screen shows the steps for Xiaomi, OPPO, OnePlus, vivo,
    Samsung and Huawei phones.
-5. Press **Start bubble**.
+6. Press **Start bubble**.
 
 Prefer no accessibility permission? Turn on the FlowType keyboard instead. It only needs the
 microphone.
@@ -143,9 +147,13 @@ automatic numbered lists, sync between devices, a Whisper.cpp engine.
 
 ## Not yet verified
 
-- Nothing has run on a device or emulator: bubble, insertion, keyboard, battery screens.
-- There are no automated tests of the Android layer.
-- The Vosk model downloads, and the Gemini and Groq calls, have not been tried.
+- A real microphone and real speech. Emulator tests use a synthesized recording for the offline
+  engine, and Android's own recognizer is not exercised.
+- A whole dictation from the bubble or keyboard. Tests tap the bubble and open the keyboard, but
+  nothing is spoken.
+- Typing into popular apps (WhatsApp, Gmail and so on). Tests type into a plain text field.
+- Battery screens of Xiaomi, OPPO, vivo, Samsung and Huawei phones.
+- The Gemini and Groq calls.
 - Cleanup rules are tested for English, with light checks for Hindi and German.
 
 ## Documentation

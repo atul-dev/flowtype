@@ -86,8 +86,7 @@ jobs:
         # Android 8 (oldest supported), 12, 12L, 13 (input connection typing) and 16.
         api: [26, 31, 32, 33, 36]
         include:
-          # Google's 12L image shows no screen content to accessibility services, not even to
-          # the test harness, so 12L runs on the plain Android image.
+          # 12L runs on the plain Android image.
           - api: 32
             image: default
     steps:

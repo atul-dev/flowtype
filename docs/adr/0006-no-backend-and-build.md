@@ -17,6 +17,9 @@ GitHub Release.
 - One numbered release per build keeps older APKs downloadable. Same file, comment on the same
   step, commit `f635044`.
 
+- Only an APK that passed the emulator tests on every listed Android version is released.
+  `.github/workflows/build.yml`, comment on the `publish` job, commit `f7687d4`.
+
 **Inferred from the code**
 
 - Nothing in the features needs a server: recognition, cleanup and history all run on the phone,

@@ -32,10 +32,10 @@ flowchart LR
     L --> S[Snippets]
     P --> S
     S --> I{Type it}
-    I --> I1[Input connection]
-    I1 --> I2[Set text]
-    I2 --> I3[Paste]
-    I3 --> I4[Clipboard and toast]
+    I -->|Android 13+| I1[Input connection, set text, paste]
+    I -->|Android 8 to 12| I2[Paste, set text]
+    I1 -->|all fail| I4[Clipboard and toast]
+    I2 -->|all fail| I4
 ```
 
 The order matters:
@@ -63,7 +63,7 @@ The order matters:
 | Permission | Why | When asked |
 | --- | --- | --- |
 | Microphone | Hearing the user | Setup screen |
-| Notifications | Foreground service notice with Stop | Setup screen |
+| Notifications | Foreground service notice with Stop | Setup screen, Android 13+ |
 | Display over other apps | The bubble | Setup screen |
 | Accessibility service | Typing into other apps | Setup screen, after an in-app explanation |
 | Internet | Model download, online recognition, AI cleanup | All three are off until the user acts |
@@ -87,19 +87,29 @@ The voice keyboard needs only the microphone.
 | Cleaner throws | The raw transcript is used |
 | Model slow or unreachable | Rule-cleaned text is used |
 | Process killed while listening | The draft is moved to history at next start |
-| No on-device recognizer | A message points to the offline model or the online opt-in |
+| No on-device recognizer | The Setup screen offers the offline model or the online opt-in |
+| On-device recognizer fails | Tries the online one, only if the user allowed it |
 
 ## Android limits that shape the design
 
 - A microphone foreground service can only be started while the app is on screen, so the bubble
   is started from the app and does not restart by itself.
 - Sideloaded apps hit "restricted settings" for accessibility and overlays (Android 13+).
+- Android 13 added the accessibility input connection and the "text field opened" signal.
+  Android 12 added the on-device recognizer. See
+  [ADR 0007](adr/0007-minimum-android-version.md).
 - Android 17 Advanced Protection blocks accessibility for apps that are not accessibility tools.
   The voice keyboard still works there.
 - Developer verification: see the README.
 
 ## Testing
 
-`:core` has unit tests for the cleaner, vocabulary, snippets, tone choice, the model output check
-and the insertion arithmetic. The Android layer has no automated tests yet. It needs a device or
-emulator pass (see "Not yet verified" in the README).
+- `:core` has unit tests for the cleaner, vocabulary, snippets, tone choice, the model output
+  check and the insertion arithmetic.
+- Lint's `NewApi` check guards calls that older Android versions lack.
+- The cloud build installs the APK on emulators (Android 8, 12, 12L, 13, 16) and runs: the
+  cleaner on Android, offline recognition of a synthesized recording, typing into another app's
+  field through the accessibility service, and a pass through every screen, the bubble and the
+  keyboard. Only then is the release published. 12L runs on the plain Android emulator image,
+  the others on the Google APIs image.
+- Not covered: a real microphone, maker-specific battery screens, popular apps' own text fields.
